@@ -2,18 +2,19 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
 */
-import { Asset, PlacedLayer } from "../types";
+import { Asset, MockupLayerInput, ProductStyleOptions } from "../types";
 
 export const generateMockup = async (
   product: Asset,
-  layers: { asset: Asset; placement: PlacedLayer }[],
-  instruction: string
+  layers: MockupLayerInput[],
+  instruction: string,
+  productStyle?: ProductStyleOptions
 ): Promise<string> => {
   try {
     const response = await fetch("/api/generate-mockup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ product, layers, instruction })
+      body: JSON.stringify({ product, layers, instruction, productStyle })
     });
     if (!response.ok) {
        const err = await response.json();

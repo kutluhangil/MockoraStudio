@@ -32,6 +32,8 @@ export interface PlacedLayer {
   x: number; // percentage 0-100
   y: number; // percentage 0-100
   scale: number; // 1 = 100%
+  scaleX?: number;
+  scaleY?: number;
   rotation: number;
   opacity?: number;
   blendMode?: 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity';
@@ -61,7 +63,21 @@ export interface GeneratedMockup {
   productId?: string;
 }
 
-export type AppView = 'landing' | 'dashboard' | 'assets' | 'studio' | 'gallery' | 'try-on';
+export interface MockupLayerInput {
+  asset?: Asset;
+  placement: PlacedLayer;
+}
+
+export interface ProductStyleOptions {
+  color?: string;
+  gradientEnabled?: boolean;
+  gradientType?: 'linear' | 'radial';
+  gradientColor1?: string;
+  gradientColor2?: string;
+  gradientAngle?: number;
+}
+
+export type AppView = 'landing' | 'dashboard' | 'assets' | 'studio' | 'gallery';
 
 export interface LoadingState {
   isGenerating: boolean;

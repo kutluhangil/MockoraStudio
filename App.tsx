@@ -3,166 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
 */
 import React, { useState, useEffect, useRef } from 'react';
-import { Layout, Box, Image as ImageIcon, Wand2, Layers, Plus, Trash2, Download, History, Sparkles, Shirt, Move, Maximize, RotateCcw, Zap, Cpu, ArrowRight, Globe, Scan, Camera, Aperture, Repeat, SprayCan, Triangle, Package, Menu, X, Check, MousePointer2, AlignLeft, AlignRight, AlignCenterHorizontal, AlignStartVertical, AlignEndVertical, AlignCenterVertical, Undo, Redo, Settings2, Lock, Unlock, GripVertical, Type, Save, FileDown, Pipette, Upload, Group, Copy, ChevronUp, ChevronDown, ChevronsUp, ChevronsDown, Scissors, Link, Unlink } from 'lucide-react';
+import { Layout, Box, Image as ImageIcon, Wand2, Layers, Plus, Trash2, Download, Sparkles, Shirt, Maximize, ArrowRight, Scan, Repeat, Package, Menu, X, Check, AlignLeft, AlignRight, AlignCenterHorizontal, AlignStartVertical, AlignEndVertical, AlignCenterVertical, Undo, Redo, Settings2, Lock, Unlock, GripVertical, Type, Save, FileDown, Pipette, Upload, Copy, ChevronUp, ChevronDown, ChevronsUp, ChevronsDown, Scissors, Link, Unlink, BookOpen } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from './components/Button';
-import ApiKeyDialog from './components/ApiKeyDialog';
 import { FileUploader } from './components/FileUploader';
 import { generateMockup, generateAsset, generateRealtimeComposite, removeBackground } from './services/geminiService';
-import { Asset, GeneratedMockup, AppView, LoadingState, PlacedLayer, Template, CustomFont } from './types';
+import { Asset, GeneratedMockup, AppView, LoadingState, PlacedLayer, Template, CustomFont, MockupLayerInput, ProductStyleOptions } from './types';
 import { toPng } from 'html-to-image';
 import { get, set } from 'idb-keyval';
-
-// --- Intro Animation Component ---
-
-const IntroSequence = ({ onComplete }: { onComplete: () => void }) => {
-  const [phase, setPhase] = useState<'enter' | 'wait' | 'spray' | 'admire' | 'exit' | 'prism' | 'explode'>('enter');
-
-  useEffect(() => {
-    // Cinematic Timeline
-    const schedule = [
-      { t: 100, fn: () => setPhase('enter') },      // Bot walks in
-      { t: 1800, fn: () => setPhase('wait') },      // Stops, looks around
-      { t: 2400, fn: () => setPhase('spray') },     // Spray can enters & sprays
-      { t: 4000, fn: () => setPhase('admire') },    // Spray done, bot looks at self
-      { t: 5000, fn: () => setPhase('exit') },      // Bot runs away
-      { t: 5600, fn: () => setPhase('prism') },     // Logo forms
-      { t: 7800, fn: () => setPhase('explode') },   // Boom
-      { t: 8500, fn: () => onComplete() }           // Done
-    ];
-
-    const timers = schedule.map(s => setTimeout(s.fn, s.t));
-    return () => timers.forEach(clearTimeout);
-  }, [onComplete]);
-
-  return (
-    <div className={`fixed inset-0 z-[100] bg-black flex items-center justify-center overflow-hidden font-sans select-none
-      ${phase === 'explode' ? 'animate-[fadeOut_1s_ease-out_forwards] pointer-events-none' : ''}
-    `}>
-      {/* Flash Overlay for Explosion */}
-      <div className={`absolute inset-0 bg-white pointer-events-none z-50 transition-opacity duration-300 ease-out ${phase === 'explode' ? 'opacity-100' : 'opacity-0'}`}></div>
-
-      {/* Background Grid */}
-      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:60px_60px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_80%)]"></div>
-
-      {/* STAGE AREA - Scaled for mobile */}
-      <div className="relative w-full max-w-4xl h-96 flex items-center justify-center scale-[0.6] md:scale-100">
-
-        {/* --- CHARACTER: THE BOX BOT --- */}
-        {(phase !== 'prism' && phase !== 'explode') && (
-          <div className={`relative z-10 flex flex-col items-center transition-transform will-change-transform
-             ${phase === 'enter' ? 'animate-[hopIn_1.6s_cubic-bezier(0.34,1.56,0.64,1)_forwards]' : ''}
-             ${phase === 'exit' ? 'animate-[anticipateSprint_0.8s_ease-in_forwards]' : ''}
-          `}>
-             {/* Body */}
-             <div className={`w-32 h-36 bg-zinc-100 rounded-xl relative overflow-hidden shadow-2xl transition-all duration-300 border-4
-                ${phase === 'spray' || phase === 'admire' || phase === 'exit' 
-                  ? 'border-indigo-500 shadow-[0_0_40px_rgba(99,102,241,0.5)]' 
-                  : 'border-zinc-300'}
-             `}>
-                
-                {/* Blank Package Tape (Hidden after spray) */}
-                <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-8 h-full bg-zinc-200/50 border-x border-zinc-300/50 transition-opacity duration-200 ${phase === 'spray' || phase === 'admire' || phase === 'exit' ? 'opacity-0' : 'opacity-100'}`}></div>
-
-                {/* Face Screen */}
-                <div className="absolute top-6 left-1/2 -translate-x-1/2 w-20 h-10 bg-zinc-800 rounded-md flex items-center justify-center gap-4 overflow-hidden border border-zinc-700 shadow-inner z-20">
-                   {/* Eyes */}
-                   <div className={`w-2 h-2 bg-cyan-400 rounded-full transition-all duration-300 ${phase === 'spray' ? 'scale-y-10 bg-yellow-400' : 'animate-pulse'}`}></div>
-                   <div className={`w-2 h-2 bg-cyan-400 rounded-full transition-all duration-300 ${phase === 'spray' ? 'scale-y-10 bg-yellow-400' : 'animate-pulse'}`}></div>
-                </div>
-
-                {/* BRAND REVEAL: Logo & Color Gradient */}
-                <div className={`absolute inset-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 transition-opacity duration-500 ${phase === 'spray' || phase === 'admire' || phase === 'exit' ? 'opacity-100' : 'opacity-0'}`}></div>
-                
-                {/* White Flash on Transform */}
-                <div className={`absolute inset-0 bg-white mix-blend-overlay pointer-events-none ${phase === 'spray' ? 'animate-[flash_0.2s_ease-out]' : 'opacity-0'}`}></div>
-
-                {/* Logo Icon */}
-                <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 transition-all duration-500 transform z-20
-                   ${phase === 'spray' || phase === 'admire' || phase === 'exit' ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-50 translate-y-4'}
-                `}>
-                   <div className="w-10 h-10 bg-white text-indigo-600 rounded flex items-center justify-center shadow-lg">
-                      <Package size={24} strokeWidth={3} />
-                   </div>
-                </div>
-             </div>
-
-             {/* Legs */}
-             <div className="flex gap-10 -mt-1 z-0">
-                <div className={`w-3 h-8 bg-zinc-800 rounded-b-full origin-top ${phase === 'enter' ? 'animate-[legMove_0.2s_infinite_alternate]' : ''} ${phase === 'exit' ? 'animate-[legMove_0.1s_infinite_alternate]' : ''}`}></div>
-                <div className={`w-3 h-8 bg-zinc-800 rounded-b-full origin-top ${phase === 'enter' ? 'animate-[legMove_0.2s_infinite_alternate-reverse]' : ''} ${phase === 'exit' ? 'animate-[legMove_0.1s_infinite_alternate-reverse]' : ''}`}></div>
-             </div>
-          </div>
-        )}
-
-        {/* --- SPRAY CAN ACTOR --- */}
-        {phase === 'spray' && (
-          <div className="absolute z-20 animate-[swoopIn_0.4s_cubic-bezier(0.17,0.67,0.83,0.67)_forwards]" style={{ right: '22%', top: '5%' }}>
-             <div className="relative animate-[shake_0.15s_infinite]">
-                <SprayCan size={80} className="text-zinc-300 fill-zinc-800 rotate-[-15deg] drop-shadow-2xl" />
-                
-                {/* Spray Nozzle Mist */}
-                <div className="absolute top-0 -left-4 w-6 h-6 bg-white rounded-full blur-md animate-ping"></div>
-                
-                {/* Particle Stream */}
-                <div className="absolute top-4 -left-8 w-40 h-40 pointer-events-none overflow-visible">
-                   {[...Array(20)].map((_, i) => (
-                      <div 
-                        key={i}
-                        className="absolute w-2 h-2 bg-gradient-to-r from-indigo-400 to-purple-400 rounded-full animate-[sprayParticle_0.4s_linear_forwards]"
-                        style={{ 
-                           top: Math.random() * 20, 
-                           left: 0,
-                           animationDelay: `${Math.random() * 0.3}s`,
-                        }}
-                      />
-                   ))}
-                </div>
-             </div>
-          </div>
-        )}
-
-        {/* --- FINALE --- */}
-        {(phase === 'prism' || phase === 'explode') && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-8">
-             {/* Logo Icon */}
-             <div className={`relative w-32 h-32 animate-[spinAppear_1.5s_cubic-bezier(0.34,1.56,0.64,1)_forwards]`}>
-                <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_0_50px_rgba(99,102,241,0.5)]">
-                   <defs>
-                      <linearGradient id="prismStroke" x1="0" y1="0" x2="1" y2="1">
-                         <stop offset="0%" stopColor="#6366f1" />
-                         <stop offset="100%" stopColor="#a855f7" />
-                      </linearGradient>
-                   </defs>
-                   <path 
-                      d="M50 10 L90 85 L10 85 Z" 
-                      fill="none" 
-                      stroke="url(#prismStroke)" 
-                      strokeWidth="4" 
-                      strokeLinejoin="round"
-                      className="animate-[drawStroke_1s_ease-out_forwards]"
-                   />
-                   <path 
-                      d="M50 10 L50 85 M50 50 L90 85 M50 50 L10 85" 
-                      stroke="url(#prismStroke)" 
-                      strokeWidth="1.5" 
-                      className="opacity-40"
-                   />
-                </svg>
-             </div>
-             
-             {/* Text Reveal */}
-             <div className="text-center animate-[popIn_0.8s_cubic-bezier(0.17,0.67,0.83,0.67)_0.5s_forwards] opacity-0">
-                <h1 className="text-5xl font-black text-white tracking-tighter mb-2">SKU FOUNDRY</h1>
-                <p className="text-sm text-indigo-400 font-mono tracking-[0.3em] uppercase">AI Product Visualization</p>
-             </div>
-          </div>
-        )}
-
-      </div>
-    </div>
-  );
-};
 
 const LandingPage = ({ onEnter }: { onEnter: () => void }) => {
   return (
@@ -338,7 +186,6 @@ const AssetSection = ({
   onAdd, 
   onRemove,
   onRemoveBg,
-  validateApiKey,
   onApiError
 }: { 
   title: string, 
@@ -348,7 +195,6 @@ const AssetSection = ({
   onAdd: (a: Asset) => void, 
   onRemove: (id: string) => void,
   onRemoveBg: (id: string) => void,
-  validateApiKey: () => Promise<boolean>,
   onApiError: (e: any) => void
 }) => {
   const [mode, setMode] = useState<'upload' | 'generate'>('upload');
@@ -357,9 +203,6 @@ const AssetSection = ({
 
   const handleGenerate = async () => {
     if (!genPrompt) return;
-    
-    // Validate API key first
-    if (!(await validateApiKey())) return;
 
     setIsGenerating(true);
     try {
@@ -497,9 +340,9 @@ export default function App() {
   const [historyIndex, setHistoryIndex] = useState(0);
   const [draftLogos, setDraftLogos] = useState<PlacedLayer[] | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
-  const [aspectRatioLocked, setAspectRatioLocked] = useState(true);
   const [removingBgId, setRemovingBgId] = useState<string | null>(null);
   const [showBatchModal, setShowBatchModal] = useState(false);
+  const [showDocsModal, setShowDocsModal] = useState(false);
   const [batchProductIds, setBatchProductIds] = useState<string[]>([]);
   
   const placedLogos = draftLogos !== null ? draftLogos : (layersHistory[historyIndex] || []);
@@ -525,7 +368,10 @@ export default function App() {
         if (storedMockups) setGeneratedMockups(storedMockups);
         if (storedHistory) setLayersHistory(storedHistory);
         if (storedIndex !== undefined) setHistoryIndex(storedIndex);
-        if (storedFonts) setCustomFonts(storedFonts);
+        if (storedFonts) {
+          const validFonts = (storedFonts as CustomFont[]).filter(f => f.url && !f.url.startsWith('blob:'));
+          setCustomFonts(validFonts);
+        }
         if (storedTemplates) setTemplates(storedTemplates);
       } catch (e) {
         console.error('Failed to load state from indexedDB', e);
@@ -557,6 +403,27 @@ export default function App() {
     if (!isInitialized) return;
     set('mockora_fonts', customFonts).catch(console.error);
   }, [customFonts, isInitialized]);
+
+  // Preload persisted custom fonts via FontFace API so they render immediately and survive refreshes
+  useEffect(() => {
+    customFonts.forEach((font) => {
+      if (!font.url || font.url.startsWith('blob:')) return;
+      const isLoaded = Array.from(document.fonts).some(
+        (df) => df.family.replace(/['"]/g, '') === font.name && df.status === 'loaded'
+      );
+      if (isLoaded) return;
+      try {
+        const fontFace = new FontFace(font.name, `url("${font.url}")`);
+        fontFace.load().then((loadedFace) => {
+          document.fonts.add(loadedFace);
+        }).catch((err) => {
+          console.warn(`Failed to load custom font "${font.name}":`, err);
+        });
+      } catch (err) {
+        console.warn(`Invalid custom font "${font.name}":`, err);
+      }
+    });
+  }, [customFonts]);
 
   useEffect(() => {
     if (!isInitialized) return;
@@ -607,7 +474,7 @@ export default function App() {
           setGeneratedMockups(data.generatedMockups || []);
           setLayersHistory(data.layersHistory || [[]]);
           setHistoryIndex(data.historyIndex || 0);
-          setCustomFonts(data.customFonts || []);
+          setCustomFonts(((data.customFonts || []) as CustomFont[]).filter(f => f.url && !f.url.startsWith('blob:')));
           setSelectedLayerIds([]);
         } else {
            alert('Invalid project file format');
@@ -688,6 +555,8 @@ export default function App() {
         let newX = l.x;
         let newY = l.y;
         let newScale = Math.max(0.01, l.scale * scaleRatio);
+        let newScaleX = l.scaleX !== undefined ? Math.max(0.01, l.scaleX * scaleRatio) : undefined;
+        let newScaleY = l.scaleY !== undefined ? Math.max(0.01, l.scaleY * scaleRatio) : undefined;
         let newRot = l.rotation + rotationDelta;
         let newOp = Math.max(0, Math.min(1, (l.opacity ?? 1) + opacityDelta));
 
@@ -704,7 +573,16 @@ export default function App() {
             newY = pivotY + (cx * Math.sin(angle) + cy * Math.cos(angle));
         }
         
-        return { ...l, x: newX, y: newY, scale: newScale, rotation: newRot, opacity: newOp };
+        return {
+          ...l,
+          x: newX,
+          y: newY,
+          scale: newScale,
+          ...(newScaleX !== undefined ? { scaleX: newScaleX } : {}),
+          ...(newScaleY !== undefined ? { scaleY: newScaleY } : {}),
+          rotation: newRot,
+          opacity: newOp
+        };
      });
      
      setDraftLogos(newLogos);
@@ -771,36 +649,10 @@ export default function App() {
     pushHistory(currentLogos);
   };
 
-  // Make api key validation pass automatically since it's hardcoded on the backend
-  const validateApiKey = async () => true;
-  const showApiKeyDialog = false;
-  const setShowApiKeyDialog = () => {};
-  const handleApiKeyDialogContinue = () => {};
-
   // API Error Handling Logic
   const handleApiError = (error: any) => {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    let shouldOpenDialog = false;
-
-    // Check for specific Server-side Error Signatures
-    if (errorMessage.includes('Requested entity was not found')) {
-      console.warn('Model not found - likely a billing/key issue');
-      shouldOpenDialog = true;
-    } else if (
-      errorMessage.includes('API_KEY_INVALID') ||
-      errorMessage.includes('API key not valid') ||
-      errorMessage.includes('PERMISSION_DENIED') || 
-      errorMessage.includes('403')
-    ) {
-      console.warn('Invalid API Key or Permissions');
-      shouldOpenDialog = true;
-    }
-
-    if (shouldOpenDialog) {
-      // showApiKeyDialog is a no-op mock since API key is hardcoded server-side
-    } else {
-      alert(`Operation failed: ${errorMessage}`);
-    }
+    alert(`Operation failed: ${errorMessage}`);
   };
 
   // State for Dragging
@@ -882,7 +734,7 @@ export default function App() {
   }, [view, historyIndex, layersHistory, selectedLayerIds]);
 
   // -- LOGO PLACEMENT HANDLERS --
-  const wheelTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const wheelTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const addLogoToCanvas = (assetId: string) => {
     const newLayer: PlacedLayer = {
@@ -974,7 +826,17 @@ export default function App() {
            if (!targetIds.includes(l.uid)) return l;
            if (l.isLocked) return l;
            const newScale = Math.max(0.1, Math.min(4.0, (l.scale || 1) + delta));
-           return { ...l, scale: newScale };
+           if (l.aspectLocked === false && (l.scaleX !== undefined || l.scaleY !== undefined)) {
+             const baseScale = l.scale || 1;
+             const ratio = newScale / baseScale;
+             return {
+               ...l,
+               scale: newScale,
+               scaleX: Math.max(0.1, Math.min(4.0, (l.scaleX ?? baseScale) * ratio)),
+               scaleY: Math.max(0.1, Math.min(4.0, (l.scaleY ?? baseScale) * ratio)),
+             };
+           }
+           return { ...l, scale: newScale, scaleX: newScale, scaleY: newScale };
         });
      });
 
@@ -1114,7 +976,6 @@ export default function App() {
   const handleRemoveBackground = async (assetId: string) => {
     const asset = assets.find(a => a.id === assetId);
     if (!asset) return;
-    if (!(await validateApiKey())) return;
     setRemovingBgId(assetId);
     try {
       const resultBase64 = await removeBackground(asset.data, asset.mimeType);
@@ -1130,24 +991,50 @@ export default function App() {
     }
   };
 
+  const buildMockupLayerInputs = (layers: PlacedLayer[]): MockupLayerInput[] => {
+    return layers
+      .map((layer): MockupLayerInput | null => {
+        if (layer.type === 'text') {
+          return { placement: layer };
+        }
+        const asset = assets.find(a => a.id === layer.assetId);
+        return asset ? { asset, placement: layer } : null;
+      })
+      .filter((item): item is MockupLayerInput => item !== null);
+  };
+
+  const getProductStyleOptions = (): ProductStyleOptions => ({
+    color: productColor,
+    gradientEnabled: productGradientEnabled,
+    gradientType: productGradientType,
+    gradientColor1: productGradientColor1,
+    gradientColor2: productGradientColor2,
+    gradientAngle: productGradientAngle,
+  });
+
   // --- BATCH MOCKUP GENERATION ---
   const handleBatchGenerate = async () => {
     if (batchProductIds.length === 0 || placedLogos.length === 0) return;
-    if (!(await validateApiKey())) return;
+    const layerInputs = buildMockupLayerInputs(placedLogos);
+    if (layerInputs.length === 0) {
+      alert("No valid logo or text layers found on canvas. Please add a logo or text layer.");
+      return;
+    }
+
     setShowBatchModal(false);
     setLoading({ isGenerating: true, message: `Batch generating 0/${batchProductIds.length}...` });
     const productAssets = assets.filter(a => batchProductIds.includes(a.id));
-    const logoLayers = placedLogos.filter(l => l.type !== 'text');
-    const logoLayerData = logoLayers.map(l => ({
-      asset: assets.find(a => a.id === l.assetId)!,
-      placement: l
-    })).filter(l => l.asset);
+    const productStyle = getProductStyleOptions();
+    const basePrompt = prompt || 'Professional product mockup';
+    const batchInstruction = `${basePrompt}${bgPrompt ? `\n\nBackground Context: ${bgPrompt}` : ''}`;
+    let completed = 0;
 
     const results = await Promise.allSettled(
-      productAssets.map((product, i) =>
-        generateMockup(product, logoLayerData, prompt || 'Professional product mockup')
+      productAssets.map((product) =>
+        generateMockup(product, layerInputs, batchInstruction, productStyle)
           .then(url => {
-            setLoading({ isGenerating: true, message: `Batch generating ${i + 1}/${batchProductIds.length}...` });
+            completed += 1;
+            setLoading({ isGenerating: true, message: `Batch generating ${completed}/${batchProductIds.length}...` });
             return { product, url };
           })
       )
@@ -1220,27 +1107,23 @@ export default function App() {
         return;
     }
 
-    // Prepare all layers
-    const layers = placedLogos.map(layer => {
-        const asset = assets.find(a => a.id === layer.assetId);
-        return asset ? { asset, placement: layer } : null;
-    }).filter(Boolean) as { asset: Asset, placement: PlacedLayer }[];
+    // Prepare all image and text layers
+    const layers = buildMockupLayerInputs(placedLogos);
 
     if (layers.length === 0) {
-         alert("No valid logos found on canvas. Please add a logo.");
+         alert("No valid logo or text layers found on canvas. Please add a logo or text layer.");
          return;
     }
 
-    // Check API Key before proceeding
-    if (!(await validateApiKey())) {
-      return;
-    }
-
-    const currentPrompt = `${prompt}${bgPrompt ? `\n\nBackground Context: ${bgPrompt}` : ''}${productColor && productColor !== '#ffffff' ? `\n\nProduct Base Color: ${productColor} (Please tint the base product accordingly)` : ''}`;
+    const productStyle = getProductStyleOptions();
+    const productFinishPrompt = productGradientEnabled
+      ? `\n\nProduct Surface Gradient: ${productGradientType} gradient (${productGradientColor1} to ${productGradientColor2}${productGradientType === 'linear' ? ` at ${productGradientAngle}°` : ''})`
+      : (productColor && productColor !== '#ffffff' ? `\n\nProduct Base Color: ${productColor} (Please tint the base product accordingly)` : '');
+    const currentPrompt = `${prompt}${bgPrompt ? `\n\nBackground Context: ${bgPrompt}` : ''}${productFinishPrompt}`;
 
     setLoading({ isGenerating: true, message: 'Analyzing composite geometry...' });
     try {
-      const resultImage = await generateMockup(product, layers, currentPrompt);
+      const resultImage = await generateMockup(product, layers, currentPrompt, productStyle);
       
       const newMockup: GeneratedMockup = {
         id: Math.random().toString(36).substring(7),
@@ -1280,9 +1163,55 @@ export default function App() {
          </style>
       )}
 
-      {/* API Key Dialog */}
-      {showApiKeyDialog && (
-        <ApiKeyDialog onContinue={handleApiKeyDialogContinue} />
+      {/* Documentation Modal */}
+      {showDocsModal && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setShowDocsModal(false)}
+        >
+          <div
+            className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-lg shadow-2xl max-h-[85vh] overflow-y-auto"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <BookOpen size={18} className="text-indigo-400" />
+                Mockora Studio Guide
+              </h2>
+              <button
+                onClick={() => setShowDocsModal(false)}
+                className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors"
+                aria-label="Close documentation"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="space-y-4 text-sm text-zinc-300">
+              <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-2">Workflow</h3>
+                <ol className="list-decimal list-inside space-y-1 text-zinc-400 text-xs">
+                  <li><span className="text-zinc-200 font-medium">Upload Assets:</span> Add product bases and logos, or generate them with AI and strip backgrounds with Remove BG.</li>
+                  <li><span className="text-zinc-200 font-medium">Design Studio:</span> Place image and text layers, customize colors, gradients, blend modes, rotation, opacity, and custom fonts.</li>
+                  <li><span className="text-zinc-200 font-medium">Generate & Export:</span> Run AI mockup generation (single or batch) or export transparent PNGs from the canvas.</li>
+                </ol>
+              </div>
+              <div className="bg-zinc-950/60 border border-zinc-800 rounded-xl p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-2">Canvas & Shortcuts</h3>
+                <ul className="space-y-1.5 text-xs text-zinc-400">
+                  <li className="flex justify-between"><span>Undo / Redo</span><span className="font-mono text-zinc-200">Ctrl/Cmd + Z / Shift+Z</span></li>
+                  <li className="flex justify-between"><span>Duplicate Layer</span><span className="font-mono text-zinc-200">Ctrl/Cmd + D</span></li>
+                  <li className="flex justify-between"><span>Lock / Unlock Layer</span><span className="font-mono text-zinc-200">Ctrl/Cmd + L</span></li>
+                  <li className="flex justify-between"><span>Delete Selected</span><span className="font-mono text-zinc-200">Delete / Backspace</span></li>
+                  <li className="flex justify-between"><span>Multi-select</span><span className="font-mono text-zinc-200">Shift + Click</span></li>
+                  <li className="flex justify-between"><span>Free Stretch Resize</span><span className="font-mono text-zinc-200">Unlock Aspect Link Icon</span></li>
+                </ul>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end">
+              <Button size="sm" onClick={() => setShowDocsModal(false)}>Got it</Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Sidebar Navigation (Desktop) */}
@@ -1324,7 +1253,7 @@ export default function App() {
 
         <div className="p-4 border-t border-zinc-800">
           <div className="p-4 rounded-lg bg-zinc-900/50 border border-zinc-800 text-center">
-             <Button size="sm" variant="outline" className="w-full text-xs">Documentation</Button>
+             <Button size="sm" variant="outline" className="w-full text-xs" onClick={() => setShowDocsModal(true)} icon={<BookOpen size={14} />}>Documentation</Button>
           </div>
         </div>
       </aside>
@@ -1373,8 +1302,9 @@ export default function App() {
             />
           </div>
           
-          <div className="mt-auto pb-8 border-t border-zinc-800 pt-6">
-              <p className="text-xs text-zinc-500 text-center mb-4">Mockora Studio Mobile v1.0</p>
+          <div className="mt-auto pb-8 border-t border-zinc-800 pt-6 space-y-3">
+              <Button size="sm" variant="outline" className="w-full text-xs" onClick={() => { setShowDocsModal(true); setIsMobileMenuOpen(false); }} icon={<BookOpen size={14} />}>Documentation</Button>
+              <p className="text-xs text-zinc-500 text-center">Mockora Studio v1.0</p>
           </div>
         </div>
       )}
@@ -1482,7 +1412,7 @@ export default function App() {
               <span className="text-white capitalize">{view}</span>
            </div>
            <div className="flex items-center gap-4">
-              <Button size="sm" variant="ghost" icon={<Sparkles size={16}/>}>Credits: ∞</Button>
+              <Button size="sm" variant="ghost" onClick={() => setShowDocsModal(true)} icon={<BookOpen size={16}/>}>Guide</Button>
            </div>
         </div>
 
@@ -1527,10 +1457,8 @@ export default function App() {
                  </div>
                  
                  <footer className="mt-20 pt-8 border-t border-zinc-900 text-center">
-                    <p className="text-white text-sm max-w-2xl mx-auto leading-relaxed">
-                       "By using this app, you confirm that you have the necessary rights to any content that you upload. Do not generate content that infringes on others’ intellectual property or privacy rights. Your use of this generative AI service is subject to our Prohibited Use Policy.
-                       <br className="hidden md:block" />
-                       Please note that uploads from Google Workspace may be used to develop and improve Google products and services in accordance with our terms."
+                    <p className="text-zinc-500 text-xs max-w-2xl mx-auto leading-relaxed">
+                       By using Mockora Studio, you confirm that you have the necessary rights to all uploaded assets and designs. All projects, assets, and custom fonts are stored locally in your browser via IndexedDB.
                     </p>
                  </footer>
               </div>
@@ -1551,7 +1479,6 @@ export default function App() {
                     onAdd={(a) => setAssets(prev => [...prev, a])}
                     onRemove={(id) => setAssets(prev => prev.filter(a => a.id !== id))}
                     onRemoveBg={handleRemoveBackground}
-                    validateApiKey={validateApiKey}
                     onApiError={handleApiError}
                   />
 
@@ -1564,7 +1491,6 @@ export default function App() {
                     onAdd={(a) => setAssets(prev => [...prev, a])}
                     onRemove={(id) => setAssets(prev => prev.filter(a => a.id !== id))}
                     onRemoveBg={handleRemoveBackground}
-                    validateApiKey={validateApiKey}
                     onApiError={handleApiError}
                   />
                 </div>
@@ -1747,22 +1673,98 @@ export default function App() {
                                      </>
                                   ) : (
                                      <>
-                                        <div>
-                                            <div className="flex justify-between items-center text-xs mb-1">
-                                               <span className="text-zinc-400">Scale</span>
-                                               <div className="flex items-center gap-2">
-                                                  <span>{Math.round(layer.scale * 100)}%</span>
-                                                  <button
-                                                     title={layer.aspectLocked !== false ? 'Aspect Locked' : 'Aspect Unlocked'}
-                                                     onClick={() => updateSelectedLayerProperties({ aspectLocked: !(layer.aspectLocked !== false) })}
-                                                     className={`p-0.5 rounded transition-colors ${layer.aspectLocked !== false ? 'text-indigo-400 hover:text-indigo-300' : 'text-zinc-600 hover:text-zinc-400'}`}
-                                                  >
-                                                     {layer.aspectLocked !== false ? <Link size={12} /> : <Unlink size={12} />}
-                                                  </button>
+                                        {(() => {
+                                           const isAspectLocked = layer.aspectLocked !== false;
+                                           const currentScaleX = layer.scaleX ?? layer.scale;
+                                           const currentScaleY = layer.scaleY ?? layer.scale;
+                                           return (
+                                             <div className="space-y-2">
+                                               <div className="flex justify-between items-center text-xs mb-1">
+                                                  <span className="text-zinc-400">{isAspectLocked ? 'Scale' : 'Scale X (Width)'}</span>
+                                                  <div className="flex items-center gap-2">
+                                                     <span>{Math.round((isAspectLocked ? layer.scale : currentScaleX) * 100)}%</span>
+                                                     <button
+                                                        title={isAspectLocked ? 'Aspect Locked (click to unlock width/height)' : 'Aspect Unlocked (click to lock ratio)'}
+                                                        onClick={() => {
+                                                          if (isAspectLocked) {
+                                                            updateSelectedLayerProperties({
+                                                              aspectLocked: false,
+                                                              scaleX: currentScaleX,
+                                                              scaleY: currentScaleY,
+                                                            });
+                                                          } else {
+                                                            const uniform = Number(((currentScaleX + currentScaleY) / 2).toFixed(2));
+                                                            updateSelectedLayerProperties({
+                                                              aspectLocked: true,
+                                                              scale: uniform,
+                                                              scaleX: uniform,
+                                                              scaleY: uniform,
+                                                            });
+                                                          }
+                                                        }}
+                                                        className={`p-0.5 rounded transition-colors ${isAspectLocked ? 'text-indigo-400 hover:text-indigo-300' : 'text-zinc-400 hover:text-white'}`}
+                                                     >
+                                                        {isAspectLocked ? <Link size={12} /> : <Unlink size={12} />}
+                                                     </button>
+                                                  </div>
                                                </div>
-                                            </div>
-                                            <input type="range" min="0.1" max="4" step="0.05" value={layer.scale} disabled={allLocked} onChange={(e) => updateSelectedLayerProperties({ scale: parseFloat(e.target.value) })} className="w-full accent-indigo-500 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer disabled:opacity-50" />
-                                         </div>
+                                               {isAspectLocked ? (
+                                                 <input
+                                                   type="range"
+                                                   min="0.1"
+                                                   max="4"
+                                                   step="0.05"
+                                                   value={layer.scale}
+                                                   disabled={allLocked}
+                                                   onChange={(e) => {
+                                                     const val = parseFloat(e.target.value);
+                                                     updateSelectedLayerProperties({ scale: val, scaleX: val, scaleY: val });
+                                                   }}
+                                                   className="w-full accent-indigo-500 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer disabled:opacity-50"
+                                                 />
+                                               ) : (
+                                                 <>
+                                                   <input
+                                                     type="range"
+                                                     min="0.1"
+                                                     max="4"
+                                                     step="0.05"
+                                                     value={currentScaleX}
+                                                     disabled={allLocked}
+                                                     onChange={(e) => {
+                                                       const nextX = parseFloat(e.target.value);
+                                                       updateSelectedLayerProperties({
+                                                         scaleX: nextX,
+                                                         scale: (nextX + currentScaleY) / 2,
+                                                       });
+                                                     }}
+                                                     className="w-full accent-indigo-500 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer disabled:opacity-50"
+                                                   />
+                                                   <div className="flex justify-between items-center text-xs mt-2 mb-1">
+                                                     <span className="text-zinc-400">Scale Y (Height)</span>
+                                                     <span>{Math.round(currentScaleY * 100)}%</span>
+                                                   </div>
+                                                   <input
+                                                     type="range"
+                                                     min="0.1"
+                                                     max="4"
+                                                     step="0.05"
+                                                     value={currentScaleY}
+                                                     disabled={allLocked}
+                                                     onChange={(e) => {
+                                                       const nextY = parseFloat(e.target.value);
+                                                       updateSelectedLayerProperties({
+                                                         scaleY: nextY,
+                                                         scale: (currentScaleX + nextY) / 2,
+                                                       });
+                                                     }}
+                                                     className="w-full accent-indigo-500 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer disabled:opacity-50"
+                                                   />
+                                                 </>
+                                               )}
+                                             </div>
+                                           );
+                                        })()}
                                         <div>
                                            <div className="flex justify-between text-xs mb-1"><span className="text-zinc-400">Rotation</span><span>{Math.round(layer.rotation)}°</span></div>
                                            <input type="range" min="-180" max="180" step="1" value={layer.rotation} disabled={allLocked} onChange={(e) => updateSelectedLayerProperties({ rotation: parseFloat(e.target.value) })} className="w-full accent-indigo-500 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer disabled:opacity-50" />
@@ -1826,10 +1828,15 @@ export default function App() {
                                                            <input type="file" accept=".ttf,.otf,.woff,.woff2" className="hidden" onChange={(e) => {
                                                               const file = e.target.files?.[0];
                                                               if (file) {
-                                                                  const url = URL.createObjectURL(file);
-                                                                  const name = file.name.split('.')[0];
-                                                                  setCustomFonts(prev => [...prev, { name, url }]);
-                                                                  updateSelectedLayerProperties({ fontFamily: `'${name}'` });
+                                                                  const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/['"]/g, '').trim() || `CustomFont-${Date.now()}`;
+                                                                  const reader = new FileReader();
+                                                                  reader.onload = () => {
+                                                                      const dataUrl = reader.result;
+                                                                      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return;
+                                                                      setCustomFonts(prev => [...prev.filter(f => f.name !== cleanName), { name: cleanName, url: dataUrl }]);
+                                                                      updateSelectedLayerProperties({ fontFamily: `'${cleanName}'` });
+                                                                  };
+                                                                  reader.readAsDataURL(file);
                                                               }
                                                               e.target.value = '';
                                                            }} />
@@ -2122,7 +2129,7 @@ export default function App() {
                            </button>
                            <div className="w-px bg-zinc-700 mx-1"></div>
                            <button onClick={() => { 
-                               const name = prompt('Enter a name for this template:');
+                               const name = window.prompt('Enter a name for this template:');
                                if(name) {
                                    setTemplates(prev => [...prev, {
                                        id: Math.random().toString(36).substr(2, 9),
@@ -2231,6 +2238,8 @@ export default function App() {
                                
                                const isDraggingThis = draggedItem?.uid === layer.uid;
                                const isSelected = selectedLayerIds.includes(layer.uid);
+                               const layerScaleX = layer.scaleX ?? layer.scale;
+                               const layerScaleY = layer.scaleY ?? layer.scale;
 
                                return (
                                   <div
@@ -2239,7 +2248,7 @@ export default function App() {
                                      style={{
                                         left: `${layer.x}%`,
                                         top: `${layer.y}%`,
-                                        transform: `translate(-50%, -50%) scale(${layer.scale}) rotate(${layer.rotation}deg)`,
+                                        transform: `translate(-50%, -50%) scale(${layerScaleX}, ${layerScaleY}) rotate(${layer.rotation}deg)`,
                                         width: layer.type === 'text' ? 'auto' : '15%',
                                         aspectRatio: layer.type === 'text' ? 'auto' : '1/1',
                                         opacity: layer.opacity ?? 1,
@@ -2252,39 +2261,69 @@ export default function App() {
                                      {/* Selection Border & Bounding Box Handles */}
                                      <div className={`absolute -inset-2 border-2 rounded-lg transition-all pointer-events-none export-hide ${isSelected ? (layer.isLocked ? 'border-red-500/50 bg-red-500/5' : 'border-indigo-500 bg-indigo-500/10') : 'border-indigo-500/0 group-hover:border-indigo-500/30'}`}>
                                         {isSelected && !layer.isLocked && (() => {
+                                          const isAspectLocked = layer.aspectLocked !== false;
                                           const handleScale = (e: React.MouseEvent, dirX: number, dirY: number) => {
                                             e.stopPropagation();
                                             e.preventDefault();
                                             const startX = e.clientX;
                                             const startY = e.clientY;
                                             const startScale = layer.scale;
+                                            const startScaleX = layer.scaleX ?? layer.scale;
+                                            const startScaleY = layer.scaleY ?? layer.scale;
+                                            const baseLogos = layersHistory[historyIndex] || [];
+                                            let latestLogos: PlacedLayer[] | null = null;
+                                            const clampScale = (val: number) => Math.max(0.05, Math.min(5, val));
                                             const onMove = (mv: MouseEvent) => {
                                               const dx = (mv.clientX - startX) * dirX;
                                               const dy = (mv.clientY - startY) * dirY;
-                                              const delta = (dx + dy) / 200;
-                                              const newScale = Math.max(0.05, Math.min(5, startScale + delta));
-                                              updateSelectedLayerProperties({ scale: newScale });
+                                              latestLogos = baseLogos.map(l => {
+                                                if (l.uid !== layer.uid) return l;
+                                                if (isAspectLocked) {
+                                                  const delta = (dx + dy) / 200;
+                                                  const newScale = clampScale(startScale + delta);
+                                                  return { ...l, scale: newScale, scaleX: newScale, scaleY: newScale };
+                                                }
+                                                const newScaleX = dirX !== 0 ? clampScale(startScaleX + dx / 120) : startScaleX;
+                                                const newScaleY = dirY !== 0 ? clampScale(startScaleY + dy / 120) : startScaleY;
+                                                return {
+                                                  ...l,
+                                                  scale: (newScaleX + newScaleY) / 2,
+                                                  scaleX: newScaleX,
+                                                  scaleY: newScaleY,
+                                                };
+                                              });
+                                              setDraftLogos(latestLogos);
                                             };
                                             const onUp = () => {
                                               window.removeEventListener('mousemove', onMove);
                                               window.removeEventListener('mouseup', onUp);
+                                              if (latestLogos) {
+                                                pushHistory(latestLogos);
+                                              }
+                                              setDraftLogos(null);
                                             };
                                             window.addEventListener('mousemove', onMove);
                                             window.addEventListener('mouseup', onUp);
                                           };
-                                          const handles = [
+                                          const cornerHandles = [
                                             { cls: 'absolute -top-2 -left-2', dir: [-1, -1], cursor: 'nw-resize' },
                                             { cls: 'absolute -top-2 -right-2', dir: [1, -1], cursor: 'ne-resize' },
                                             { cls: 'absolute -bottom-2 -left-2', dir: [-1, 1], cursor: 'sw-resize' },
                                             { cls: 'absolute -bottom-2 -right-2', dir: [1, 1], cursor: 'se-resize' },
                                           ];
-                                          return handles.map((h, i) => (
+                                          const edgeHandles = isAspectLocked ? [] : [
+                                            { cls: 'absolute -top-2 left-1/2 -translate-x-1/2', dir: [0, -1], cursor: 'n-resize' },
+                                            { cls: 'absolute -bottom-2 left-1/2 -translate-x-1/2', dir: [0, 1], cursor: 's-resize' },
+                                            { cls: 'absolute top-1/2 -left-2 -translate-y-1/2', dir: [-1, 0], cursor: 'w-resize' },
+                                            { cls: 'absolute top-1/2 -right-2 -translate-y-1/2', dir: [1, 0], cursor: 'e-resize' },
+                                          ];
+                                          return [...cornerHandles, ...edgeHandles].map((h, i) => (
                                             <div
                                               key={i}
                                               className={`${h.cls} w-3.5 h-3.5 bg-white border-2 border-indigo-500 rounded-full pointer-events-auto shadow-md hover:bg-indigo-100 hover:scale-125 transition-transform`}
                                               style={{ cursor: h.cursor }}
                                               onMouseDown={(e) => handleScale(e, h.dir[0], h.dir[1])}
-                                              title="Drag to resize"
+                                              title={isAspectLocked ? 'Drag to resize' : 'Drag to resize width/height'}
                                             />
                                           ));
                                         })()}
@@ -2436,7 +2475,7 @@ export default function App() {
                               <p className="text-sm text-zinc-300 line-clamp-2">{mockup.prompt || "Auto-generated mockup"}</p>
                               {mockup.layers && mockup.layers.length > 0 && (
                                   <div className="mt-2 flex gap-1 flex-wrap">
-                                      <span className="text-xs px-1.5 py-0.5 bg-zinc-800 rounded text-zinc-400">{mockup.layers.length} logos</span>
+                                      <span className="text-xs px-1.5 py-0.5 bg-zinc-800 rounded text-zinc-400">{mockup.layers.length} {mockup.layers.length === 1 ? 'layer' : 'layers'}</span>
                                       {mockup.productId && assets.find(a => a.id === mockup.productId) && (
                                          <span className="text-xs px-1.5 py-0.5 bg-indigo-900/40 border border-indigo-800 rounded text-indigo-400">
                                             {assets.find(a => a.id === mockup.productId)?.name}
