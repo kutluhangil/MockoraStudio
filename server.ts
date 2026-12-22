@@ -1,9 +1,9 @@
 import express from "express";
-import cors from "cors";
 import dotenv from "dotenv";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, Modality } from "@google/genai";
+import { rateLimit } from "./server/rateLimit";
 
 dotenv.config();
 
@@ -14,7 +14,12 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(cors());
+  // Every /api route calls the paid Gemini image model.
+  app.use("/api", rateLimit({
+    perIp: 30,
+    perDay: 60,
+    reject: (res) => res.json({ error: "Usage limit reached. Please try again later." }),
+  }));
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
@@ -281,6 +286,8 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
+    // Vite puts a content hash in these names, so they never change.
+    app.use("/assets", express.static(path.join(distPath, "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
     app.use(express.static(distPath));
     app.use((_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
